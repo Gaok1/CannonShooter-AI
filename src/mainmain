@@ -1,0 +1,64 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use macroquad::prelude::*;
+
+// Módulos do seu jogo e da rede neural
+mod game;
+mod neural_network;
+mod traits;
+
+// Imports que precisamos
+use ::rand::seq::IndexedRandom;
+use ::rand::{random, thread_rng};
+use game::cannon_shooter::CannonShooter;
+use game::cenario::Cenario;
+use neural_network::network_drawer::NetworkDrawer;
+use neural_network::neural_network_f::{NeuralNetwork, NeuralNetworkModel};
+use neural_network::neuron::ActivationFunction as AF;
+use traits::controler::{self, CannonAction, Controller};
+
+// Parâmetros do treinamento
+const PLAYERS: usize = 1500; // número de canhões (redes) em cada geração
+const GENERATIONS: usize = 600; // quantas gerações iremos rodar
+const FRAMES_PER_GEN: usize = 50; // quantos frames cada geração “joga”
+const ELITE_FRACTION: f64 = 0.12;
+const MUTATION_RATE: f64 = 0.35;
+pub const DRAWING: usize = 40;
+pub const ROUNDS: usize = 5;
+
+fn window_conf() -> Conf {
+    Conf {
+        window_title: "Cannon AI".to_string(),
+        fullscreen: true,
+        window_resizable: false,
+        ..Default::default()
+    }
+}
+
+#[macroquad::main(window_conf)]
+async fn main() {
+    let cenario = Cenario::new().await;
+    let n_cannons = 1;
+    let mut controllers = Vec::new();
+    let nn = NeuralNetwork::load_neural_network_bin("best_nn.bin").unwrap();
+    let nn = Rc::new(RefCell::new(nn));
+    controllers.push(Box::new(nn.clone()) as Box<dyn Controller>);
+    let mut game = CannonShooter::new(cenario, n_cannons, controllers).await;
+    let mut drawer = neural_network::network_drawer::NetworkDrawer::new(
+        vec2(100.0, 50.0),
+        15.0,
+        50.0,
+        30.0,
+        RED,
+    );
+    loop {
+        game.update();
+        game.draw();
+        game.handle_input();
+        drawer.draw(&mut nn.clone().borrow_mut(), &["Angle", "Force", "Shoot"]);
+        game.target_position = vec2(mouse_position().0, mouse_position().1);
+
+        next_frame().await;
+    }
+}
