@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Prévia dos sprites</title>
+<style>
+  body { margin: 0; background: #1b2230; font: 14px "Segoe UI", sans-serif; color: #cfd8e6; }
+  .row { display: flex; gap: 28px; align-items: flex-end; padding: 18px 24px; }
+  figure { margin: 0; text-align: center; }
+  figure img { background: repeating-conic-gradient(#2a3242 0 25%, #222a38 0 50%) 0 0 / 16px 16px; display: block; }
+  figcaption { margin-top: 6px; }
+  .scene { position: relative; width: 1400px; height: 360px; margin: 0 24px; overflow: hidden;
+           background: url(../sprite/background.png) 0 100% / 2800px 788px; }
+  .scene > * { position: absolute; }
+  .tile-brick { background: url(../sprite/brick.png) 0 0 / 64px 64px; box-shadow: inset 0 0 0 3px rgba(0,0,0,.35); }
+  .tile-stone { background: url(../sprite/stone.png) 0 0 / 64px 64px; box-shadow: inset 0 0 0 3px rgba(0,0,0,.35); }
+</style>
+<div class="row">
+  <figure><img src="../sprite/cannon_barrel.png"><figcaption>cano</figcaption></figure>
+  <figure><img src="../sprite/cannon_base.png"><figcaption>carreta</figcaption></figure>
+  <figure><img src="../sprite/bullseye.png"><figcaption>alvo</figcaption></figure>
+  <figure><img src="../sprite/ball.png"><figcaption>bala</figcaption></figure>
+  <figure><img src="../sprite/brick.png" width="128"><figcaption>tijolo</figcaption></figure>
+  <figure><img src="../sprite/stone.png" width="128"><figcaption>pedra</figcaption></figure>
+</div>
+<!-- Montagem em escala do mundo (1 unidade = 1 px aqui; sprites desenhados na metade). -->
+<div class="scene">
+  <!-- chão do background fica em y=985 de 1080 -> aqui 985*0.73 ≈ 719... usamos coordenadas próprias -->
+  <img src="../sprite/cannon_barrel.png" style="left:94px; top:193px; width:32px; height:100px; transform-origin:16px 72px; transform:rotate(40deg)">
+  <img src="../sprite/cannon_base.png" style="left:10px; top:220px; width:150px; height:70px">
+  <div class="tile-brick" style="left:420px; top:80px; width:80px; height:210px"></div>
+  <div class="tile-stone" style="left:640px; top:0px; width:360px; height:110px"></div>
+  <div class="tile-stone" style="left:760px; top:170px; width:140px; height:110px"></div>
+  <img src="../sprite/bullseye.png" style="left:1180px; top:150px; width:40px; height:40px">
+  <div class="tile-brick" style="left:1130px; top:120px; width:36px; height:170px"></div>
+  <img src="../sprite/ball.png" style="left:300px; top:120px; width:16px; height:16px">
+</div>
+</html>

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>CannonShooter · sprites</title>
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  #root { position: relative; }
+  svg { display: block; }
+</style>
+<div id="root"></div>
+<script src="motion-kit/core.js"></script>
+<script src="motion-kit/scenery.js"></script>
+<script>
+// Renderiza um sprite por vez: render.html?item=<nome>
+// O Edge headless tira o PNG com fundo transparente (ver render.ps1).
+// Medidas em pixels do PNG; o jogo desenha os sprites na metade (2 px = 1 unidade do mundo).
+const item = new URLSearchParams(location.search).get('item') || 'background';
+const { el } = MK;
+
+function brickTile(g, svg, W, H, base, mortar) {
+  const bw = 64, bh = 32, rnd = MK.rand(21);
+  el('rect', { x: 0, y: 0, width: W, height: H, fill: mortar }, g);
+  for (let row = 0; row < H / bh; row++) {
+    const off = row % 2 ? -bw / 2 : 0;
+    for (let x = off; x < W; x += bw) {
+      const c = MK.shade(base, (rnd() - 0.5) * 0.2);
+      el('rect', { x: x + 2, y: row * bh + 2, width: bw - 4, height: bh - 4, rx: 3, fill: c }, g);
+      el('rect', { x: x + 5, y: row * bh + 4, width: bw - 12, height: 4, rx: 2, fill: MK.rgba('#FFFFFF', 0.13) }, g);
+      el('rect', { x: x + 4, y: row * bh + bh - 7, width: bw - 8, height: 3, rx: 1.5, fill: MK.rgba('#000000', 0.12) }, g);
+    }
+  }
+}
+
+const SPRITES = {
+  // Panorama do campo de treino (mundo 3840×1080; chão em y = 985).
+  background: { w: 3840, h: 1080, draw(g, svg, S, live) {
+    MK.sky(g, S, { w: S.W, h: S.H * 1.4, top: '#4F9BE0', bottom: '#CFE9F7' });
+    MK.sun(g, { x: 3420, y: 150, r: 70 });
+    const clouds = MK.clouds(g, S, { n: 7, y0: 50, y1: 300, x0: 100, x1: 3000, seed: 14, w0: 240, w1: 420 });
+    live.push(clouds);
+    MK.mountains(g, { y: 930, amp: 430, x0: -300, x1: S.W + 300, n: 12, color: '#8A98BC', seed: 11 });
+    MK.hills(g, { y: 930, amp: 70, x0: -300, x1: S.W + 300, n: 16, color: '#86C49A', seed: 5 });
+    MK.hills(g, { y: 975, amp: 40, x0: -300, x1: S.W + 300, n: 22, color: '#6FB585', seed: 9 });
+    for (const [x, h, k, s] of [[60, 250, 'round', 1], [880, 190, 'pine', 2], [1640, 230, 'round', 3],
+                                [2260, 210, 'pine', 4], [2900, 260, 'round', 5], [3700, 220, 'pine', 6]])
+      live.push(MK.tree(g, { x, y: 988, h, kind: k, seed: s, sway: 0 }));
+    for (const [x, w, s] of [[520, 150, 1], [1250, 120, 2], [2050, 170, 3], [3300, 140, 4]])
+      MK.bush(g, { x, y: 990, w, seed: s });
+    MK.ground(g, { y: 985, x0: -100, x1: S.W + 100, bottom: S.H + 100, color: '#5BA868' });
+    el('rect', { x: 0, y: 985, width: S.W, height: 6, fill: '#4A9258' }, g);
+    live.push(MK.grass(g, { y: 980, x0: 0, x1: S.W, n: 420, h: 30, seed: 7, spread: 26 }));
+  }},
+
+  // Tijolo (muro frontal e proteção do alvo). Emenda nas duas direções.
+  brick: { w: 128, h: 128, draw(g) { brickTile(g, null, 128, 128, '#A9503A', '#5B3A2E'); } },
+
+  // Pedra (bloco flutuante e teto). Emenda nas duas direções.
+  stone: { w: 128, h: 128, draw(g) {
+    const rnd = MK.rand(5);
+    el('rect', { x: 0, y: 0, width: 128, height: 128, fill: '#4F545C' }, g);
+    for (let row = 0; row < 2; row++) {
+      const off = row % 2 ? -32 : 0;
+      for (let x = off; x < 128; x += 64) {
+        const c = MK.shade('#9097A1', (rnd() - 0.5) * 0.22);
+        el('path', { d: MK.rrect(x + 3, row * 64 + 3, 58, 58, 8), fill: c }, g);
+        el('path', { d: MK.rrect(x + 7, row * 64 + 6, 50, 8, 4), fill: MK.rgba('#FFFFFF', 0.16) }, g);
+        el('path', { d: MK.rrect(x + 6, row * 64 + 50, 52, 8, 4), fill: MK.rgba('#000000', 0.16) }, g);
+        const cx = x + 14 + rnd() * 30, cy = row * 64 + 18 + rnd() * 24;
+        el('path', { d: `M${cx},${cy}l${6 + rnd() * 6},${4 + rnd() * 5}l${4},${-6}`, stroke: MK.rgba('#2E3238', 0.45),
+          strokeWidth: 2, fill: 'none', strokeLinecap: 'round' }, g);
+      }
+    }
+  }},
+
+  // Cano do canhão, apontando para cima. Eixo de rotação em (32, 144); boca em y = 0.
+  cannon_barrel: { w: 64, h: 200, draw(g, svg) {
+    const iron = MK.linear(svg, [[0, '#1E2227'], [0.45, '#6B737F'], [0.6, '#565D68'], [1, '#1E2227']], { x2: 1, y2: 0 });
+    const band = MK.linear(svg, [[0, '#2A2E34'], [0.45, '#8B939E'], [1, '#2A2E34']], { x2: 1, y2: 0 });
+    el('path', { d: 'M14,150 L19,16 L45,16 L50,150 Z', fill: iron }, g);
+    el('path', { d: MK.rrect(10, 0, 44, 20, 6), fill: band }, g);
+    for (const y of [58, 104]) el('path', { d: MK.rrect(14, y, 36, 11, 4), fill: band }, g);
+    el('circle', { cx: 32, cy: 154, r: 24, fill: iron }, g);
+    el('circle', { cx: 32, cy: 186, r: 10, fill: band }, g);
+    el('rect', { x: 29, y: 170, width: 6, height: 12, fill: '#2A2E34' }, g);
+  }},
+
+  // Carreta de madeira com roda. Cubo da roda (= eixo do cano) em (200, 90); chão em y = 140.
+  cannon_base: { w: 300, h: 140, draw(g, svg) {
+    const wood = MK.linear(svg, [[0, '#A7713F'], [1, '#6E4424']], { x2: 0, y2: 1 });
+    el('path', { d: 'M8,140 L34,106 L232,58 L250,92 L64,140 Z', fill: wood, stroke: '#4A2D17', strokeWidth: 3 }, g);
+    for (const t of [0.3, 0.55, 0.8]) {
+      const x = 34 + (232 - 34) * t, y = 106 + (58 - 106) * t;
+      el('circle', { cx: x, cy: y + 10, r: 4, fill: '#3B3F45' }, g);
+    }
+    el('circle', { cx: 200, cy: 90, r: 46, fill: 'none', stroke: '#4A2D17', strokeWidth: 12 }, g);
+    el('circle', { cx: 200, cy: 90, r: 46, fill: 'none', stroke: '#9B6A3E', strokeWidth: 7 }, g);
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2;
+      el('line', { x1: 200, y1: 90, x2: 200 + Math.cos(a) * 42, y2: 90 + Math.sin(a) * 42, stroke: '#8A5A33', strokeWidth: 6, strokeLinecap: 'round' }, g);
+    }
+    el('circle', { cx: 200, cy: 90, r: 14, fill: '#3B3F45', stroke: '#22262B', strokeWidth: 3 }, g);
+    el('circle', { cx: 196, cy: 86, r: 4, fill: MK.rgba('#FFFFFF', 0.35) }, g);
+  }},
+
+  // Alvo (mosca no centro). Salvo como bullseye.png para não sobrescrever o target.png original.
+  bullseye: { w: 128, h: 128, draw(g, svg) {
+    el('circle', { cx: 64, cy: 66, r: 60, fill: MK.rgba('#000000', 0.18) }, g);
+    const rings = [[60, '#FFFFFF'], [54, '#D7263D'], [42, '#FFFFFF'], [30, '#D7263D'], [18, '#FFFFFF'], [8, '#D7263D']];
+    for (const [r, c] of rings) el('circle', { cx: 64, cy: 64, r, fill: c }, g);
+    el('circle', { cx: 64, cy: 64, r: 60, fill: 'none', stroke: '#7A1420', strokeWidth: 3 }, g);
+    el('ellipse', { cx: 48, cy: 42, rx: 16, ry: 9, fill: MK.rgba('#FFFFFF', 0.35), transform: 'rotate(-30 48 42)' }, g);
+  }},
+
+  // Bala de ferro.
+  ball: { w: 48, h: 48, draw(g, svg) {
+    const iron = MK.radial(svg, [[0, '#B4BCC6'], [0.45, '#5C636D'], [1, '#16191D']], { cx: 0.35, cy: 0.32, r: 0.75 });
+    el('circle', { cx: 24, cy: 24, r: 21, fill: iron }, g);
+    el('ellipse', { cx: 17, cy: 15, rx: 6, ry: 4, fill: MK.rgba('#FFFFFF', 0.55) }, g);
+  }},
+};
+
+const spec = SPRITES[item];
+const root = document.querySelector('#root');
+root.style.width = spec.w + 'px';
+root.style.height = spec.h + 'px';
+const svg = MK.el('svg', { width: spec.w, height: spec.h, viewBox: `0 0 ${spec.w} ${spec.h}` }, root);
+const S = MK.start({ root, width: spec.w, height: spec.h, duration: 1 });
+const live = [];                       // objetos que só desenham no draw(t)
+const g = MK.el('g', {}, svg);         // as factories da lib esperam um <g> dentro do <svg>
+spec.draw(g, svg, S, live);
+MK.run(S, (t) => live.forEach((o) => o && o.draw && o.draw(t)));
+</script>
+</html>
